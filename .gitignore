@@ -5,11 +5,10 @@ __pycache__/
 .uv-cache/
 
 # Simulation outputs (regenerable via `uv run python -m src.batch_runner`)
-energyplus_minimal/outputs/
-energyplus_minimal/.tmp/
+outputs/
+.tmp/
 
 # Scratch
-.tmp/
 *.log
 
 # OS
