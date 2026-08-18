@@ -1,0 +1,17 @@
+# Python / uv
+.venv/
+__pycache__/
+*.pyc
+.uv-cache/
+
+# Simulation outputs (regenerable via `uv run python -m src.batch_runner`)
+energyplus_minimal/outputs/
+energyplus_minimal/.tmp/
+
+# Scratch
+.tmp/
+*.log
+
+# OS
+Thumbs.db
+.DS_Store

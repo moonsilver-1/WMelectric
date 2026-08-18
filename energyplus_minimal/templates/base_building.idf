@@ -1,0 +1,386 @@
+!-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=
+! PGWM-v2.1 Step 2 base building template (single thermal zone, ideal loads)
+! Derived from EnergyPlus ExampleFiles/1ZoneUncontrolled.idf with additions:
+!   - HVAC via ZoneHVAC:IdealLoadsAirSystem (purchased hot/chilled water)
+!   - ThermostatSetpoint:DualSetpoint driven by compact schedules
+!   - People / Lights / ElectricEquipment internal gains (office profile)
+!   - Output:Variable set required by extract_outputs.py
+! Parameterised by idf_builder.py: geometry, WWR, orientation, setpoints,
+! and (Step 2B) PV.  Tokens like {{FOOTPRINT_LENGTH_M}} are replaced there.
+!-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=
+
+Version,26.1;
+
+Timestep,4;
+
+SimulationControl, No, No, No, No;
+
+RunPeriod,
+  PGWM Annual Run,            !- Name
+  1,                          !- Begin Month
+  1,                          !- Begin Day of Month
+  ,                           !- Begin Year
+  12,                         !- End Month
+  31,                         !- End Day of Month
+  ,                           !- End Year
+  Sunday,                     !- Day of Week for Start Day
+  Yes,                        !- Use Weather File Holidays and Special Days
+  Yes,                        !- Use Weather File Daylight Saving Period
+  No,                         !- Apply Weekend Holiday Rule
+  Yes,                        !- Use Weather File Rain Indicators
+  Yes;                        !- Use Weather File Snow Indicators
+
+Building,
+  PGWM Building,              !- Name
+  {{ROTATION_DEG}},           !- North Axis {deg}
+  City,                       !- Terrain
+  0.04,                       !- Loads Convergence Tolerance Value
+  0.4,                        !- Temperature Convergence Tolerance Value {deltaC}
+  FullExterior,                !- Solar Distribution
+  25,                         !- Maximum Number of Warmup Days
+  6;                          !- Minimum Number of Warmup Days
+
+GlobalGeometryRules,
+  UpperLeftCorner,            !- Starting Vertex Position
+  CounterClockwise,           !- Vertex Input Direction
+  Relative,                   !- Coordinate System
+  Relative,                   !- Daylighting Reference Point Coordinate System
+  Relative;                   !- Rectangular Surface Coordinate System
+
+Site:GroundTemperature:BuildingSurface,18.5,18.5,18.5,18.5,18.5,18.5,18.5,18.5,18.5,18.5,18.5,18.5;
+
+! ===================================================================== ZONE
+Zone,
+  THERMAL_ZONE_1,             !- Name
+  0.0,                        !- Direction of Relative North {deg}
+  0.0,                        !- X Origin {m}
+  0.0,                        !- Y Origin {m}
+  0.0,                        !- Z Origin {m}
+  1,                          !- Type 1 (Simple)
+  1,                          !- Multiplier
+  {{FLOOR_AREA_M2}},          !- Ceiling Height {m}
+  autocalculate;              !- Volume
+
+! People activity / internal gain schedules (weekday-weekend office profile)
+ScheduleTypeLimits, Fraction, 0.0, 1.0, CONTINUOUS;
+
+Schedule:Compact,
+  OCCUPANCY_PROFILE,          !- Name
+  Fraction,                   !- Schedule Type
+  Through: 12/31,
+  For: Weekdays,
+  Until: 07:00, 0.05,
+  Until: 08:00, 0.30,
+  Until: 12:00, 0.95,
+  Until: 13:00, 0.50,
+  Until: 17:00, 0.95,
+  Until: 18:00, 0.30,
+  Until: 24:00, 0.05,
+  For: Weekends,
+  Until: 24:00, 0.10,
+  For: Holidays,
+  Until: 24:00, 0.10;
+
+Schedule:Compact,
+  EQUIPMENT_LIGHTS_PROFILE,   !- Name
+  Fraction,                   !- Schedule Type
+  Through: 12/31,
+  For: Weekdays,
+  Until: 07:00, 0.10,
+  Until: 08:00, 0.50,
+  Until: 18:00, 0.90,
+  Until: 20:00, 0.40,
+  Until: 24:00, 0.10,
+  For: Weekends,
+  Until: 24:00, 0.15,
+  For: Holidays,
+  Until: 24:00, 0.15;
+
+ScheduleTypeLimits, Temperature, -60, 200, CONTINUOUS;
+
+Schedule:Compact,
+  COOLING_SETPOINT_SCHED,     !- Name
+  Temperature,                !- Schedule Type
+  Through: 12/31,
+  For: AllDays,
+  Until: 24:00, {{COOLING_SETPOINT_C}};
+
+Schedule:Compact,
+  HEATING_SETPOINT_SCHED,     !- Name
+  Temperature,                !- Schedule Type
+  Through: 12/31,
+  For: AllDays,
+  Until: 24:00, {{HEATING_SETPOINT_C}};
+
+People,
+  ZONE1_PEOPLE,               !- Name
+  THERMAL_ZONE_1,             !- Zone Name
+  OCCUPANCY_PROFILE,          !- Number of People Schedule Name
+  Area/Person,                !- Number of People Calculation Method
+  ,                           !- Number of People
+  ,                           !- People per Floor Area {person/m2}
+  {{PEOPLE_DENSITY_PM2}},     !- Floor Area per Person {m2/person}
+  0.30,                       !- Fraction Radiant
+  0.30,                       !- Sensible Heat Fraction
+  ACTIVITY_SCHED;             !- Activity Level Schedule Name
+
+Schedule:Compact,
+  ACTIVITY_SCHED,             !- Name
+  Any Number,                 !- Schedule Type
+  Through: 12/31,
+  For: AllDays,
+  Until: 24:00, 120.0;        !- W per person
+
+Lights,
+  ZONE1_LIGHTS,               !- Name
+  THERMAL_ZONE_1,             !- Zone Name
+  EQUIPMENT_LIGHTS_PROFILE,   !- Schedule Name
+  Watts/Area,                 !- Design Level Calculation Method
+  ,                           !- Lighting Level {W}
+  {{LIGHT_POWER_WPM2}},       !- Watts per Floor Area {W/m2}
+  ,                           !- Watts per Person {W/person}
+  0,                          !- Return Air Fraction
+  0.59,                       !- Fraction Radiant
+  0;                          !- Fraction Visible
+
+ElectricEquipment,
+  ZONE1_EQUIPMENT,            !- Name
+  THERMAL_ZONE_1,             !- Zone Name
+  EQUIPMENT_LIGHTS_PROFILE,   !- Schedule Name
+  Watts/Area,                 !- Design Level Calculation Method
+  ,                           !- Design Level {W}
+  {{EQUIP_POWER_WPM2}},       !- Watts per Floor Area {W/m2}
+  ,                           !- Watts per Person {W/person}
+  0,                          !- Fraction Latent
+  0.30;                       !- Fraction Radiant
+
+! ============================================================== GEOMETRY
+! Rectangular envelope, parameterised by footprint and height.
+! Windows are distributed evenly across the four walls by the builder
+! (fenestration objects are appended there to honour the WWR exactly).
+
+BuildingSurface:Detailed,
+  ZONE1_FLOOR,                !- Name
+  Floor,                      !- Surface Type
+  SLAB_FLOOR,                 !- Construction Name
+  THERMAL_ZONE_1,             !- Zone Name
+  ,                           !- Space Name
+  Ground,                     !- Outside Boundary Condition
+  ,                           !- Outside Boundary Face Object
+  NoSun,                      !- Sun Exposure
+  NoWind,                     !- Wind Exposure
+  ,                           !- View Factor to Ground
+  4,                          !- Number of Vertices
+  {{FLOOR_VERTICES}};         !- vertices
+
+BuildingSurface:Detailed,
+  ZONE1_ROOF,                 !- Name
+  Roof,                       !- Surface Type
+  ROOF_CONSTRUCTION,          !- Construction Name
+  THERMAL_ZONE_1,             !- Zone Name
+  ,                           !- Space Name
+  Outdoors,                   !- Outside Boundary Condition
+  ,                           !- Outside Boundary Face Object
+  SunExposed,                 !- Sun Exposure
+  WindExposed,                !- Wind Exposure
+  ,                           !- View Factor to Ground
+  4,                          !- Number of Vertices
+  {{ROOF_VERTICES}};          !- vertices
+
+BuildingSurface:Detailed,
+  ZONE1_WALL_N,               !- Name
+  Wall,                       !- Surface Type
+  EXT_WALL_CONSTRUCTION,      !- Construction Name
+  THERMAL_ZONE_1,             !- Zone Name
+  ,                           !- Space Name
+  Outdoors, , SunExposed, WindExposed, , 4,
+  {{WALL_N_VERTICES}};        !- vertices
+
+BuildingSurface:Detailed,
+  ZONE1_WALL_S,               !- Name
+  Wall,                       !- Surface Type
+  EXT_WALL_CONSTRUCTION,      !- Construction Name
+  THERMAL_ZONE_1,             !- Zone Name
+  ,                           !- Space Name
+  Outdoors, , SunExposed, WindExposed, , 4,
+  {{WALL_S_VERTICES}};        !- vertices
+
+BuildingSurface:Detailed,
+  ZONE1_WALL_E,               !- Name
+  Wall,                       !- Surface Type
+  EXT_WALL_CONSTRUCTION,      !- Construction Name
+  THERMAL_ZONE_1,             !- Zone Name
+  ,                           !- Space Name
+  Outdoors, , SunExposed, WindExposed, , 4,
+  {{WALL_E_VERTICES}};        !- vertices
+
+BuildingSurface:Detailed,
+  ZONE1_WALL_W,               !- Name
+  Wall,                       !- Surface Type
+  EXT_WALL_CONSTRUCTION,      !- Construction Name
+  THERMAL_ZONE_1,             !- Zone Name
+  ,                           !- Space Name
+  Outdoors, , SunExposed, WindExposed, , 4,
+  {{WALL_W_VERTICES}};        !- vertices
+
+! ============================================================ CONSTRUCTIONS
+Material,
+  HW_CONCRETE,                !- Name
+  Rough,                      !- Roughness
+  0.1,                        !- Thickness {m}
+  1.95,                       !- Conductivity {W/m-K}
+  2242.6,                     !- Density {kg/m3}
+  836.8;                      !- Specific Heat {J/kg-K}
+
+Material,
+  INSULATION,                 !- Name
+  VeryRough,                  !- Roughness
+  0.09,                       !- Thickness {m}
+  0.02,                       !- Conductivity {W/m-K}
+  43.0,                       !- Density {kg/m3}
+  1210.0;                     !- Specific Heat {J/kg-K}
+
+Material,
+  GYPSUM_BOARD,               !- Name
+  MediumSmooth,               !- Roughness
+  0.0127,                     !- Thickness {m}
+  0.16,                       !- Conductivity {W/m-K}
+  784.9,                      !- Density {kg/m3}
+  830.0;                      !- Specific Heat {J/kg-K}
+
+Material,
+  ROOF_MATERIAL,              !- Name
+  MediumRough,                !- Roughness
+  0.05,                       !- Thickness {m}
+  0.16,                       !- Conductivity {W/m-K}
+  784.9,                      !- Density {kg/m3}
+  830.0;                      !- Specific Heat {J/kg-K}
+
+WindowMaterial:Glazing,
+  SIMPLE_GLAZING,             !- Name
+  SpectralAverage,            !- Optical Data Type
+  ,                           !- Window Glass Spectral Data Set Name
+  0.003,                      !- Thickness {m}
+  0.775,                      !- Solar Transmittance at Normal Incidence
+  0.07,                       !- Front Side Solar Reflectance at Normal Incidence
+  0.07,                       !- Back Side Solar Reflectance at Normal Incidence
+  0.81,                       !- Visible Transmittance at Normal Incidence
+  0.08,                       !- Front Side Visible Reflectance at Normal Incidence
+  0.08,                       !- Back Side Visible Reflectance at Normal Incidence
+  0.0,                        !- Infrared Transmittance at Normal Incidence
+  0.84,                       !- Front Side Infrared Hemispherical Emissivity
+  0.84,                       !- Back Side Infrared Hemispherical Emissivity
+  0.9;                        !- Conductivity {W/m-K}
+
+Construction,
+  SLAB_FLOOR,                 !- Name
+  HW_CONCRETE,                !- Layer 1
+  INSULATION;                 !- Layer 2
+
+Construction,
+  ROOF_CONSTRUCTION,          !- Name
+  ROOF_MATERIAL,
+  INSULATION;
+
+Construction,
+  EXT_WALL_CONSTRUCTION,      !- Name
+  GYPSUM_BOARD,
+  INSULATION,
+  GYPSUM_BOARD;
+
+Construction,
+  WINDOW_CONSTRUCTION,        !- Name
+  SIMPLE_GLAZING;
+
+! ==================================================================== HVAC
+ZoneHVAC:EquipmentConnections,
+  THERMAL_ZONE_1,            !- Zone Name
+  ZONE1_EQUIPMENT,           !- Zone Conditioning Equipment List Name
+  ZONE1_INLET_NODE,          !- Zone Air Inlet Node or NodeList Name
+  ,                          !- Zone Air Exhaust Node or NodeList Name
+  ZONE1_AIR_NODE,            !- Zone Air Node Name
+  ZONE1_OUTLET_NODE;         !- Zone Return Air Node or NodeList Name
+
+ZoneHVAC:IdealLoadsAirSystem,
+  ZONE1_IDEAL_LOADS,         !- Name
+  ,                          !- Availability Schedule Name
+  ZONE1_INLET_NODE,          !- Zone Supply Air Node Name
+  ,                          !- Zone Exhaust Air Node Name
+  ,                          !- System Inlet Air Node Name
+  50,                        !- Maximum Heating Supply Air Temperature {C}
+  13,                        !- Minimum Cooling Supply Air Temperature {C}
+  0.015,                     !- Maximum Heating Supply Air Humidity Ratio {kgWater/kgDryAir}
+  0.009,                     !- Minimum Cooling Supply Air Humidity Ratio {kgWater/kgDryAir}
+  NoLimit,                   !- Heating Limit
+  autosize,                  !- Maximum Heating Air Flow Rate {m3/s}
+  ,                          !- Maximum Sensible Heating Capacity {W}
+  NoLimit,                   !- Cooling Limit
+  autosize,                  !- Maximum Cooling Air Flow Rate {m3/s}
+  ,                          !- Maximum Total Cooling Capacity {W}
+  ,                          !- Heating Availability Schedule Name
+  ,                          !- Cooling Availability Schedule Name
+  ConstantSupplyHumidityRatio,  !- Dehumidification Control Type
+  ,                          !- Cooling Sensible Heat Ratio
+  ConstantSupplyHumidityRatio;  !- Humidification Control Type
+
+ThermostatSetpoint:DualSetpoint,
+  ZONE1_SETPOINTS,           !- Name
+  HEATING_SETPOINT_SCHED,    !- Heating Setpoint Temperature Schedule Name
+  COOLING_SETPOINT_SCHED;    !- Cooling Setpoint Temperature Schedule Name
+
+Schedule:Compact,
+  ZONE1_CONTROL_TYPES,       !- Name
+  Any Number,                !- Schedule Type
+  Through: 12/31,
+  For: AllDays,
+  Until: 24:00, 4;           !- 4 = ThermostatSetpoint:DualSetpoint
+
+ZoneControl:Thermostat,
+  ZONE1_THERMOSTAT,          !- Name
+  THERMAL_ZONE_1,            !- Zone or ZoneList Name
+  ZONE1_CONTROL_TYPES,       !- Control Type Schedule Name
+  ThermostatSetpoint:DualSetpoint,  !- Control 1 Object Type
+  ZONE1_SETPOINTS;           !- Control 1 Name
+
+ZoneHVAC:EquipmentList,
+  ZONE1_EQUIPMENT,           !- Name
+  SequentialLoad,            !- Load Distribution Scheme
+  ZoneHVAC:IdealLoadsAirSystem,  !- Zone Equipment 1 Object Type
+  ZONE1_IDEAL_LOADS,         !- Zone Equipment 1 Name
+  1,                         !- Zone Equipment 1 Cooling Sequence
+  1,                         !- Zone Equipment 1 Heating or No-Load Sequence
+  ,                          !- Zone Equipment 1 Sequential Cooling Fraction Schedule Name
+  ;                          !- Zone Equipment 1 Sequential Heating Fraction Schedule Name
+
+! ============================================================== OUTPUTS
+Output:SQLite,
+  SimpleAndTabular;           !- Option Type
+
+Output:VariableDictionary, IDF;
+
+Output:Variable, *, Site Outdoor Air Drybulb Temperature, Hourly;
+Output:Variable, *, Site Outdoor Air Relative Humidity, Hourly;
+Output:Diagnostics, DisplayAdvancedReportVariables;
+Output:Variable, *, Site Outdoor Air Drybulb Temperature, Hourly;
+Output:Variable, *, Site Outdoor Air Relative Humidity, Hourly;
+Output:Variable, *, Site Wind Speed, Hourly;
+Output:Variable, *, Site Direct Solar Radiation Rate per Area, Hourly;
+Output:Variable, *, Site Diffuse Solar Radiation Rate per Area, Hourly;
+Output:Variable, *, Site Wind Speed, Hourly;
+Output:Variable, *, Zone Mean Air Temperature, Hourly;
+Output:Variable, *, Zone Ideal Loads Supply Air Sensible Cooling Energy, Hourly;
+Output:Variable, *, Zone Ideal Loads Supply Air Sensible Heating Energy, Hourly;
+Output:Variable, *, Zone Lights Electric Energy, Hourly;
+Output:Variable, *, Zone Electric Equipment Electric Energy, Hourly;
+Output:Variable, *, Facility Total Purchased Electric Energy, Hourly;
+Output:Variable, *, Zone People Occupant Count, Hourly;
+
+Output:Meter, Electricity:Facility, Hourly;
+Output:Meter, DistrictCooling:Facility, Hourly;
+Output:Meter, DistrictHeatingWater:Facility, Hourly;
+Output:Meter, InteriorLights:Electricity, Hourly;
+Output:Meter, InteriorEquipment:Electricity, Hourly;
+
+Output:Table:SummaryReports, AllSummary;
+
+OutputControl:Table:Style, Comma;

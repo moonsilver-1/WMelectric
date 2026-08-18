@@ -1,0 +1,23 @@
+scene_id: scene_000003
+building:
+  building_type: office
+  footprint_length: 30.0
+  footprint_width: 20.0
+  height: 6.0
+  orientation: 0.0
+  wwr: 0.45
+  roof_type: flat
+  envelope_type: standard
+pv:
+  capacity_kw: 0.0
+  layout: none
+hvac:
+  hvac_type: ideal_loads
+  cooling_setpoint_c: 24.0
+  heating_setpoint_c: 20.0
+weather:
+  climate_zone: climate_sf
+  weather_year: TMY3
+  weather_file: D:/EnergyPlusV26-1-0/WeatherData/USA_CA_San.Francisco.Intl.AP.724940_TMY3.epw
+occupancy:
+  profile: office_default
