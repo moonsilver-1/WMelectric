@@ -1,11 +1,19 @@
 [project]
 name = "energyplus-minimal"
 version = "0.1.0"
-description = "Add your description here"
+description = "Factorized interventional world models for building energy dynamics"
 requires-python = ">=3.12"
 dependencies = [
     "eppy>=0.6.3",
+    "numpy>=2.0",
     "pandas>=3.0.5",
     "pydantic>=2.13.4",
     "pyyaml>=6.0.3",
+]
+
+[project.optional-dependencies]
+train = [
+    "pillow>=11.0",
+    "torch>=2.6",
+    "transformers>=4.48,<6",
 ]

@@ -58,8 +58,9 @@ Zone,
   0.0,                        !- Z Origin {m}
   1,                          !- Type 1 (Simple)
   1,                          !- Multiplier
-  {{FLOOR_AREA_M2}},          !- Ceiling Height {m}
-  autocalculate;              !- Volume
+  {{HEIGHT_M}},               !- Ceiling Height {m}
+  autocalculate,              !- Volume
+  {{FLOOR_AREA_M2}};          !- Floor Area {m2}
 
 ! People activity / internal gain schedules (weekday-weekend office profile)
 ScheduleTypeLimits, Fraction, 0.0, 1.0, CONTINUOUS;

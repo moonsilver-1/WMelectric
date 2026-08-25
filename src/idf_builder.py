@@ -11,6 +11,7 @@ glazing area matches the requested WWR exactly.
 
 from __future__ import annotations
 
+import math
 from pathlib import Path
 
 from .scene_config import SceneConfig
@@ -48,23 +49,38 @@ def _wall_vertices(length: float, width: float, height: float,
     return ", ".join(f"{x:.4f},{y:.4f},{z:.4f}" for x, y, z in pts)
 
 
+def _window_dimensions(
+    *, wall_width: float, wall_height: float, wwr: float
+) -> tuple[float, float]:
+    """Return centred window dimensions whose area exactly matches WWR."""
+    scale = math.sqrt(wwr)
+    return wall_width * scale, wall_height * scale
+
+
 def _fenestration_block(cfg: SceneConfig) -> str:
-    """One window per wall, width = WWR * wall length, full glazing height
-    band of 1.8 m centred vertically, centred horizontally on the wall."""
+    """Create one centred window per wall with the configured area ratio."""
     b = cfg.building
-    h_band = min(1.8, b.height - 0.6)
-    z_mid = min(max(b.height / 2, 1.2), b.height - 0.4)
+    _, h_band = _window_dimensions(
+        wall_width=b.footprint_length, wall_height=b.height, wwr=b.wwr
+    )
+    z_mid = b.height / 2.0
     z_lo, z_hi = z_mid - h_band / 2, z_mid + h_band / 2
     l, w = b.footprint_length / 2, b.footprint_width / 2
+    north_south_width, _ = _window_dimensions(
+        wall_width=b.footprint_length, wall_height=b.height, wwr=b.wwr
+    )
+    east_west_width, _ = _window_dimensions(
+        wall_width=b.footprint_width, wall_height=b.height, wwr=b.wwr
+    )
 
     out = []
     # Vertex order per wall mirrors the parent wall (counter-clockwise seen
     # from outside) so the subsurface normal matches the base surface.
     for wall, (cx, cy, half, axis, host) in {
-        "N": (0.0, w, b.footprint_length * b.wwr / 2, "x", "ZONE1_WALL_N"),
-        "S": (0.0, -w, b.footprint_length * b.wwr / 2, "x", "ZONE1_WALL_S"),
-        "E": (l, 0.0, b.footprint_width * b.wwr / 2, "y", "ZONE1_WALL_E"),
-        "W": (-l, 0.0, b.footprint_width * b.wwr / 2, "y", "ZONE1_WALL_W"),
+        "N": (0.0, w, north_south_width / 2, "x", "ZONE1_WALL_N"),
+        "S": (0.0, -w, north_south_width / 2, "x", "ZONE1_WALL_S"),
+        "E": (l, 0.0, east_west_width / 2, "y", "ZONE1_WALL_E"),
+        "W": (-l, 0.0, east_west_width / 2, "y", "ZONE1_WALL_W"),
     }.items():
         if wall == "N":   # outward normal +y: order x- -> x+ at z_lo
             p = [(cx - half, cy, z_lo), (cx + half, cy, z_lo),
@@ -101,6 +117,7 @@ def build_idf_text(cfg: SceneConfig) -> str:
 
     replace = {
         "{{FOOTPRINT_LENGTH_M}}": f"{b.footprint_length:.4f}",
+        "{{HEIGHT_M}}": f"{b.height:.4f}",
         "{{FLOOR_AREA_M2}}": f"{b.footprint_area:.2f}",
         "{{ROTATION_DEG}}": f"{b.orientation:.2f}",
         "{{COOLING_SETPOINT_C}}": f"{cfg.hvac.cooling_setpoint_c:.2f}",
